@@ -1,39 +1,20 @@
 
 import { useNavigate } from "react-router-dom";
 import { Header } from "../components/Header";
+import { iniciarSesionAPI } from "../service/api";
 
 export const Inicio_Sesion = () => {
     const navigate = useNavigate();
 
     function validarCorreo(correo) {
-        if (correo === "" || correo.length > 100) {
-            return false;
-        }
-
-        if (
-            !correo.endsWith("@duoc.cl") &&
-            !correo.endsWith("@profesor.duoc.cl") &&
-            !correo.endsWith("@gmail.com")
-        ) {
-            return false;
-        }
-
-        return true;
+        return correo === "admin@gmail.com";
     }
 
     function validarPassword(password) {
-        if (
-            password === "" ||
-            password.length < 4 ||
-            password.length > 10
-        ) {
-            return false;
-        }
-
-        return true;
+        return password !== "" && password.length >= 4 && password.length <= 10;
     }
 
-    function iniciarSesion(event) {
+    async function iniciarSesion(event) {
         event.preventDefault();
 
         const formulario = event.currentTarget;
@@ -50,23 +31,17 @@ export const Inicio_Sesion = () => {
             return;
         }
 
-        if (email === "admin@duoc.cl" && password === "Admin123") {
+        try {
+            await iniciarSesionAPI(email, password);
+
             localStorage.setItem("rol_usuario", "admin");
+
+            alert("Inicio de sesión exitoso.");
+
             navigate("/admin");
-        } else if (
-            email === "vendedor@duoc.cl" &&
-            password === "Vendedor1"
-        ) {
-            localStorage.setItem("rol_usuario", "vendedor");
-            navigate("/admin/vendedor");
-        } else if (
-            email === "cliente@gmail.com" &&
-            password === "Cliente1"
-        ) {
-            localStorage.setItem("rol_usuario", "cliente");
-            navigate("/productos");
-        } else {
-            alert("Credenciales incorrectas");
+
+        } catch (error) {
+            alert(error.message);
         }
     }
 
@@ -93,6 +68,7 @@ export const Inicio_Sesion = () => {
                                 type="email"
                                 className="form-control"
                                 placeholder="Ingrese su correo"
+                                required
                             />
                         </div>
 
@@ -110,6 +86,7 @@ export const Inicio_Sesion = () => {
                                 type="password"
                                 className="form-control"
                                 placeholder="Ingrese su contraseña"
+                                required
                             />
                         </div>
 
@@ -122,6 +99,6 @@ export const Inicio_Sesion = () => {
                     </div>
                 </form>
             </div>
-    </>
+        </>
     );
 };
