@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Header } from "../components/Header";
-import { obtenerProductos } from "../assets/js/productosData.js";
+import { obtenerProductosAPI } from "../service/api";
 
 const CLAVE_CARRITO = "carrito";
 
@@ -15,21 +15,42 @@ const obtenerCarritoGuardado = () => {
 };
 
 export const Productos = () => {
-    const [productos, setProductos] = useState(() => obtenerProductos());
+    const [productos, setProductos] = useState([]);
     const [carrito, setCarrito] = useState(obtenerCarritoGuardado);
+    const [cargando, setCargando] = useState(true);
 
-    // Actualizar el carrito y guardarlo en el navegador.
+    // Obtener productos desde la API
+    useEffect(() => {
+        const cargarProductos = async () => {
+            try {
+                const datos = await obtenerProductosAPI();
+                setProductos(datos);
+            } catch (error) {
+                alert(error.message);
+
+                if (
+                    error.message.includes("token") ||
+                    error.message.includes("autorizado")
+                ) {
+                    localStorage.removeItem("token");
+                    localStorage.removeItem("rol_usuario");
+                }
+            } finally {
+                setCargando(false);
+            }
+        };
+
+        cargarProductos();
+    }, []);
+
+    // Guardar carrito
     useEffect(() => {
         localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito));
     }, [carrito]);
 
-    // Actualizar productos y carrito si cambian desde otra pestaña.
+    // Actualizar carrito desde otra pestaña
     useEffect(() => {
         const actualizarDatos = (evento) => {
-            if (!evento || evento.key === "productos") {
-                setProductos(obtenerProductos());
-            }
-
             if (evento?.key === CLAVE_CARRITO) {
                 setCarrito(obtenerCarritoGuardado());
             }
@@ -42,7 +63,7 @@ export const Productos = () => {
         };
     }, []);
 
-    // Agregar un producto al carrito.
+    // Agregar producto al carrito
     const agregarAlCarrito = (producto) => {
         if (Number(producto.stock) <= 0) {
             alert("Este producto no tiene stock disponible.");
@@ -63,14 +84,14 @@ export const Productos = () => {
         });
     };
 
-    // Eliminar un producto del carrito.
+    // Eliminar producto
     const eliminarProducto = (indice) => {
         setCarrito((anterior) =>
             anterior.filter((_, i) => i !== indice)
         );
     };
 
-    // Calcular el total.
+    // Calcular total
     const total = carrito.reduce(
         (suma, producto) => suma + Number(producto.precio || 0),
         0
@@ -80,7 +101,7 @@ export const Productos = () => {
         <>
             <Header />
 
-            {/* Carrito lateral de Bootstrap */}
+            {/* Carrito lateral */}
             <div
                 className="offcanvas offcanvas-end"
                 tabIndex="-1"
@@ -117,17 +138,13 @@ export const Productos = () => {
 
                                         <p className="card-text">
                                             $
-                                            {Number(
-                                                producto.precio
-                                            ).toLocaleString("es-CL")}
+                                            {Number(producto.precio).toLocaleString("es-CL")}
                                         </p>
 
                                         <button
                                             type="button"
                                             className="btn btn-danger btn-sm"
-                                            onClick={() =>
-                                                eliminarProducto(indice)
-                                            }
+                                            onClick={() => eliminarProducto(indice)}
                                         >
                                             Eliminar
                                         </button>
@@ -145,80 +162,82 @@ export const Productos = () => {
                 </div>
             </div>
 
-            {/* Catálogo de productos */}
             <main className="container py-4">
-                <h1 className="text-success mb-4">Nuestros productos</h1>
+                <h1 className="text-success mb-4">
+                    Nuestros productos
+                </h1>
 
-                <div className="row g-4">
-                    {productos.map((producto) => {
-                        const cantidadEnCarrito = carrito.filter(
-                            (item) => item.id === producto.id
-                        ).length;
+                {cargando ? (
+                    <p>Cargando productos...</p>
+                ) : (
+                    <>
+                        <div className="row g-4">
+                            {productos.map((producto) => {
+                                const cantidadEnCarrito = carrito.filter(
+                                    (item) => item.id === producto.id
+                                ).length;
 
-                        const sinStock =
-                            Number(producto.stock) <= 0 ||
-                            cantidadEnCarrito >= Number(producto.stock);
+                                const sinStock =
+                                    Number(producto.stock) <= 0 ||
+                                    cantidadEnCarrito >= Number(producto.stock);
 
-                        return (
-                            <div
-                                className="col-12 col-sm-6 col-lg-4"
-                                key={producto.id}
-                            >
-                                <div className="card h-100 shadow-sm">
-                                    {producto.imagen && (
-                                        <img
-                                            src={producto.imagen}
-                                            className="card-img-top p-3"
-                                            alt={producto.nombre}
-                                            style={{
-                                                height: "220px",
-                                                objectFit: "contain",
-                                            }}
-                                        />
-                                    )}
+                                return (
+                                    <div
+                                        className="col-12 col-sm-6 col-lg-4"
+                                        key={producto.id}
+                                    >
+                                        <div className="card h-100 shadow-sm">
+                                            {producto.imagen && (
+                                               <img
+                                                    src={producto.imagen}
+                                                    alt={producto.nombre}
+                                                    className="card-img-top"
+                                                    style={{
+                                                        height: "200px",
+                                                        objectFit: "contain"
+                                                    }}
+                                                />
+                                            )}
 
-                                    <div className="card-body d-flex flex-column">
-                                        <h5 className="card-title">
-                                            {producto.nombre}
-                                        </h5>
+                                            <div className="card-body d-flex flex-column">
+                                                <h5 className="card-title">
+                                                    {producto.nombre}
+                                                </h5>
 
-                                        <p className="card-text">
-                                            {producto.descripcion}
-                                        </p>
+                                                <p className="card-text">
+                                                    {producto.descripcion || "Sin descripción disponible."}
+                                                </p>
 
-                                        <p className="text-success fw-bold">
-                                            $
-                                            {Number(
-                                                producto.precio
-                                            ).toLocaleString("es-CL")}
-                                        </p>
+                                                <p className="text-success fw-bold">
+                                                    $
+                                                    {Number(producto.precio).toLocaleString("es-CL")}
+                                                </p>
 
-                                        <p className="text-muted">
-                                            Stock: {producto.stock}
-                                        </p>
+                                                <p className="text-muted">
+                                                    Stock: {producto.stock}
+                                                </p>
 
-                                        <button
-                                            type="button"
-                                            className="btn btn-success btn-agregar mt-auto"
-                                            data-id={producto.id}
-                                            disabled={sinStock}
-                                            onClick={() =>
-                                                agregarAlCarrito(producto)
-                                            }
-                                        >
-                                            {sinStock
-                                                ? "Sin stock disponible"
-                                                : "Añadir al carrito"}
-                                        </button>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-success btn-agregar mt-auto"
+                                                    disabled={sinStock}
+                                                    onClick={() => agregarAlCarrito(producto)}
+                                                >
+                                                    {sinStock
+                                                        ? "Sin stock disponible"
+                                                        : "Añadir al carrito"}
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
+                                );
+                            })}
+                        </div>
 
-                {productos.length === 0 && (
-                    <p>No hay productos disponibles.</p>
+                        {productos.length === 0 && (
+                            <p>No hay productos disponibles.</p>
+                        )}
+                    </>
                 )}
             </main>
         </>
